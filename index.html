@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>満州事変インタラクティブ学習</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+    
+    <!-- Chosen Palette: Warm Neutrals (Stone & Amber) -->
+    <!-- Application Structure Plan: アプリケーションは、学生の分析的思考プロセス（「概要」→「なぜ？」→「どうなった？」→「結果は？」）を模倣した、テーマ別のタブ付きSPA構造を採用しています。単純な縦スクロールではなく、「概要」「背景」「経過」「結果」の4つの主要セクションをタブで切り替えることで、ユーザーは能動的に情報を探索できます。特に「背景」セクションは、「経済」「政治」「中国」の3つのサブタブに細分化され、満州事変の複雑な原因を多角的に掘り下げられるよう設計されています。今回は「結果と影響」セクションの末尾に、現代の日中関係との比較を分析するパネルを追加し、歴史的連続性を意識できる構造としました。 -->
+    <!-- Visualization & Content Choices: 
+        - 概要: HTML/TailwindのFlexboxによるシンプルな図解。目的：事変の全体像を即座に提示。
+        - 背景(経済): Chart.jsの折れ線グラフ（生糸価格の暴落）。目的：世界恐慌の深刻な影響を定量的・視覚的に提示。インタラクション：ホバーによるツールチップ。
+        - 背景(政治): HTML/Tailwindの2カラムグリッド。目的：「政党内閣（幣原外交）」と「軍部（独走）」の対立構造を明確に比較・対比。
+        - 背景(中国): HTMLのテキストブロック。目的：中国側の「権益回収運動」という重要な動機を説明。
+        - 経過: HTML/Tailwindの縦型タイムライン。目的：柳条湖事件から満州国建国までの一連の流れを時系列で分かりやすく整理。
+        - 結果: HTML/Tailwindのフロー図とインタラクティブなモーダル、そして現代比較のパネル。目的：リットン調査団報告書の内容という重要な知識点を、クリック操作（インタラクション）によって能動的に学習させ、歴史と現代の関連性を考察させる。
+    -->
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+
+    <style>
+        body {
+            font-family: 'Noto Sans JP', 'Inter', sans-serif;
+            background-color: #f5f5f4; /* stone-100 */
+        }
+        .nav-button {
+            transition: all 0.3s ease;
+        }
+        .nav-button.active {
+            background-color: #b45309; /* amber-700 */
+            color: white;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+        }
+        .sub-nav-button {
+            transition: all 0.3s ease;
+            border-bottom-width: 4px;
+            border-bottom-color: transparent;
+        }
+        .sub-nav-button.active {
+            border-bottom-color: #b45309; /* amber-700 */
+            color: #b45309; /* amber-700 */
+        }
+        .page-content.hidden {
+            display: none;
+        }
+        .sub-page-content.hidden {
+            display: none;
+        }
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 600px;
+            margin-left: auto;
+            margin-right: auto;
+            height: 300px;
+            max-height: 400px;
+        }
+        @media (min-width: 768px) {
+            .chart-container {
+                height: 350px;
+            }
+        }
+    </style>
+</head>
+<body class="text-stone-800">
+
+    <div class="container mx-auto p-4 md:p-8 max-w-6xl">
+        
+        <header class="text-center mb-8">
+            <h1 class="text-3xl md:text-4xl font-bold text-stone-900">満州事変インタラクティブ学習 (受験対策版)</h1>
+            <p class="text-lg text-stone-600 mt-2">政治・経済的背景から国際的影響までを深く掘り下げる</p>
+        </header>
+
+        <nav class="flex flex-wrap justify-center gap-2 md:gap-4 mb-8">
+            <button class="nav-button active w-full sm:w-auto text-lg font-semibold py-3 px-6 rounded-lg bg-white shadow-md hover:shadow-lg" data-target="page-overview">概要</button>
+            <button class="nav-button w-full sm:w-auto text-lg font-semibold py-3 px-6 rounded-lg bg-white shadow-md hover:shadow-lg" data-target="page-background">背景 (Why?)</button>
+            <button class="nav-button w-full sm:w-auto text-lg font-semibold py-3 px-6 rounded-lg bg-white shadow-md hover:shadow-lg" data-target="page-progression">事件の経過</button>
+            <button class="nav-button w-full sm:w-auto text-lg font-semibold py-3 px-6 rounded-lg bg-white shadow-md hover:shadow-lg" data-target="page-consequences">結果と影響</button>
+        </nav>
+
+        <main id="content-area">
+
+            <!-- 1. 概要ページ -->
+            <div id="page-overview" class="page-content bg-white p-6 md:p-8 rounded-lg shadow-lg">
+                <h2 class="text-2xl font-bold mb-4 text-amber-700">満州事変（九・一八事変）の全体像</h2>
+                <p class="text-base md:text-lg mb-6 leading-relaxed">
+                    1931年（昭和6年）に日本の<b>関東軍</b>が引き起こした<b>柳条湖事件</b>（中国側呼称：<b>九・一八事変</b>）を契機として、日本が満州（中国東北部）全域を占領し、<b>満州国建国</b>に至った一連の軍事行動と政治的転換を指します。この事件は、日本の政党政治の終焉と軍部の台頭を決定づけ、<b>国際連盟脱退</b>と国際的孤立、そして後の日中戦争・太平洋戦争への道を決定づけた、歴史上極めて重要な転換点です。
+                </p>
+                <p class="text-base md:text-lg mb-6 leading-relaxed">
+                    このアプリケーションでは、満州事変が「なぜ」起きたのかを、当時の<b>金解禁・世界恐慌による経済的窮状</b>、<b>政党政治の動揺</b>、そして<b>中国側のナショナリズムの高まり</b>という3つの背景から深く掘り下げ、受験で必須となる知識を整理します。
+                </p>
+                <div class="bg-stone-50 p-6 rounded-lg">
+                    <h3 class="text-xl font-semibold mb-4 text-center">学習のフローと重要キーワード</h3>
+                    <div class="flex flex-col md:flex-row items-center justify-between gap-4 text-center">
+                        <div class="flex-1 p-4 bg-white rounded-lg shadow">
+                            <span class="text-4xl">🌍</span>
+                            <h4 class="font-bold mt-2">背景 (Why?)</h4>
+                            <p class="text-sm">昭和恐慌、金解禁、幣原外交、統帥権の独立</p>
+                        </div>
+                        <div class="text-2xl font-bold text-stone-400 md:rotate-0 rotate-90">→</div>
+                        <div class="flex-1 p-4 bg-white rounded-lg shadow">
+                            <span class="text-4xl">💥</span>
+                            <h4 class="font-bold mt-2">事件の経過</h4>
+                            <p class="text-sm">柳条湖事件、錦州爆撃、熱河作戦、溥儀</p>
+                        </div>
+                        <div class="text-2xl font-bold text-stone-400 md:rotate-0 rotate-90">→</div>
+                        <div class="flex-1 p-4 bg-white rounded-lg shadow">
+                            <span class="text-4xl">📉</span>
+                            <h4 class="font-bold mt-2">結果と影響</h4>
+                            <p class="text-sm">リットン報告書、五・一五事件、国際連盟脱退</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 2. 背景ページ -->
+            <div id="page-background" class="page-content hidden bg-white p-6 md:p-8 rounded-lg shadow-lg">
+                <h2 class="text-2xl font-bold mb-6 text-amber-700">なぜ満州事変は起きたのか？ (受験対策詳細)</h2>
+                <p class="text-base md:text-lg mb-6 leading-relaxed">
+                    満州事変は、当時の国内外の状況が複雑に絡み合った結果です。ここでは、その主な要因を「経済」「政治（国内）」「中国の動向」の3つの側面に分けて、論述対策にも役立つよう詳細に解説します。
+                </p>
+
+                <nav class="flex border-b-2 border-stone-200 mb-6">
+                    <button class="sub-nav-button active font-semibold py-3 px-6 text-stone-600 hover:text-stone-900" data-target="sub-page-economy">① 経済的背景</button>
+                    <button class="sub-nav-button font-semibold py-3 px-6 text-stone-600 hover:text-stone-900" data-target="sub-page-politics">② 政治的背景</button>
+                    <button class="sub-nav-button font-semibold py-3 px-6 text-stone-600 hover:text-stone-900" data-target="sub-page-china">③ 中国の動向</button>
+                </nav>
+
+                <div id="sub-page-area">
+                    <!-- 2.1 経済的背景 -->
+                    <div id="sub-page-economy" class="sub-page-content">
+                        <h3 class="text-xl font-semibold mb-4">① 経済的背景：恐慌と「満蒙は生命線」論</h3>
+                        <p class="mb-4">1929年の<b>世界恐慌</b>は、緊縮財政下で1930年1月に実行された<b>金解禁</b>（金本位制復帰）と重なり、日本経済に甚大な打撃を与えました（<b>昭和恐慌</b>）。円高誘導による輸出の激減、特にアメリカ市場を失った主要輸出品の<b>生糸</b>価格の暴落は、農村部の窮乏化を決定づけました。</p>
+                        <p class="mb-4">この経済的苦境から、「食料・資源・市場を確保し、自給自足のブロック経済圏を確立するためには、満州（満蒙）の領有化が不可欠である」という<b>満蒙領有化政策</b>の要求が軍部、特に<b>関東軍</b>によって強力に主張され、「<b>満蒙は日本の生命線</b>」というスローガンが国民に浸透しました。</p>
+                        <div class="chart-container mb-4">
+                            <canvas id="silkChart"></canvas>
+                        </div>
+                        <h4 class="text-lg font-semibold mt-6 mb-2">重要政策：高橋財政と管理通貨制度への移行</h4>
+                        <p>満州事変勃発後の1931年12月、犬養毅内閣の<b>高橋是清</b>蔵相は、<b>金輸出を再禁止</b>（事実上の金本位制離脱）し、<b>管理通貨制度</b>に移行しました。この政策は、積極的な財政出動（赤字国債の日銀引き受け）と円安誘導により、日本を欧米列強に先駆けて恐慌から脱出させましたが、同時に歯止めが効かない軍事費の膨張（インフレ傾向）を招き、軍部の勢力拡大を側面から支える結果となりました。</p>
+                    </div>
+
+                    <!-- 2.2 政治的背景 -->
+                    <div id="sub-page-politics" class="sub-page-content hidden">
+                        <h3 class="text-xl font-semibold mb-4">② 政治的背景：政党政治の崩壊と統帥権の独立</h3>
+                        <p class="mb-6">恐慌下の汚職事件や軍縮条約を巡る混乱（統帥権干犯問題）により、国民の政党政治に対する信頼は地に落ちました。この空白を突き、陸軍は、軍の指揮権は天皇に直属し、政府・議会の干渉を受けないとする<b>統帥権の独立</b>を盾に、文民統制（シビリアン・コントロール）を拒否し、政治への発言力を強めました。</p>
+                        
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                            <div class="border-2 border-blue-200 bg-blue-50 p-6 rounded-lg">
+                                <h4 class="text-xl font-bold text-blue-800 mb-3">政府（第二次若槻内閣）の立場</h4>
+                                <ul class="list-disc list-inside space-y-2">
+                                    <li>外相：<b>幣原喜重郎</b>（協調外交路線の指導者）</li>
+                                    <li>基本方針：国際連盟規約と九カ国条約を重視する国際協調外交。</li>
+                                    <li>事変への対応：「不拡大方針」を採択したが、軍事予算の要求を認め続けたため、結果的に独走を容認。</li>
+                                    <li><span class="font-bold text-red-600">結果：</span>軍の独走を止められず、政府の威信が失墜し、政党政治体制が崩壊へ向かう契機となった。</li>
+                                </ul>
+                            </div>
+                            <div class="border-2 border-red-200 bg-red-50 p-6 rounded-lg">
+                                <h4 class="text-xl font-bold text-red-800 mb-3">軍部（特に関東軍）の立場</h4>
+                                <ul class="list-disc list-inside space-y-2">
+                                    <li>基本思想：<b>満蒙領有化</b>による国家改造の実現。</li>
+                                    <li>行動原則：<b>統帥権の独立</b>を盾に、政府の「不拡大方針」を無視し、柳条湖事件を謀略として実行。</li>
+                                    <li>事変後の行動：戦線を拡大し、占領地で<b>満州国建国</b>という既成事実を強行した。</li>
+                                    <li><span class="font-bold text-blue-600">結果：</span>武力による独断的な行動により、国内政治の主導権を掌握し始める。</li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 2.3 中国の動向 -->
+                    <div id="sub-page-china" class="sub-page-content hidden">
+                        <h3 class="text-xl font-semibold mb-4">③ 中国のナショナリズム：革命外交と不抵抗方針</h3>
+                        <p class="mb-4">1928年、<b>蒋介石</b>率いる<b>国民政府</b>は<b>北伐</b>を完了し、中国の統一を進めました。国民政府は、対外的に不平等条約の改正や利権の回収を目指す<b>革命外交</b>を展開しました。満州地域を支配していた軍閥の張学良も国民政府に合流し、日本の既得権益に対する「<b>権益回収運動</b>」を強化しました。</p>
+                        <p class="mb-4">この中国側による主権回復の動きは、関東軍に「満州の権益が失われる」という強い危機感を与え、武力行使の動機となりました。しかし、事変勃発時、蒋介石の国民政府は、主要な敵を共産党とみなし、また日本の軍事力に対抗できないと判断し、<b>国際連盟への提訴</b>を優先する「<b>不抵抗方針</b>」を張学良に指示しました。これにより、関東軍は抵抗を受けることなく満州全域の占領を急速に進めることができました。</p>
+                        <p class="font-semibold text-lg text-stone-700">満州事変は、日本の軍部が主導したものの、中国側のナショナリズムの高まりと、当時の国民政府の対日政策という、複雑な国際関係の産物でした。</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 3. 事件の経過ページ -->
+            <div id="page-progression" class="page-content hidden bg-white p-6 md:p-8 rounded-lg shadow-lg">
+                <h2 class="text-2xl font-bold mb-6 text-amber-700">事件の経過：軍の独走と戦線拡大</h2>
+                <p class="text-base md:text-lg mb-8 leading-relaxed">
+                    政府の「不拡大方針」は、統帥権の独立を主張する関東軍に完全に無視され、関東軍は独自の判断で軍事行動をエスカレートさせました。
+                </p>
+                <div class="relative pl-8 border-l-4 border-amber-300">
+                    <div class="mb-8 relative">
+                        <div class="absolute w-6 h-6 bg-amber-700 rounded-full -left-11 mt-1 border-4 border-white"></div>
+                        <h3 class="text-xl font-semibold">1931年9月18日：柳条湖事件（九・一八事変）勃発</h3>
+                        <p class="mt-2 text-stone-700">関東軍が奉天近郊の柳条湖で南満州鉄道の線路を爆破し、中国軍の仕業として攻撃を開始。中国軍（張学良軍）は不抵抗方針を採ったため、関東軍は迅速に奉天を占領。</p>
+                    </div>
+                    <div class="mb-8 relative">
+                        <div class="absolute w-6 h-6 bg-amber-700 rounded-full -left-11 mt-1 border-4 border-white"></div>
+                        <h3 class="text-xl font-semibold">1931年12月：錦州爆撃と若槻内閣総辞職</h3>
+                        <p class="mt-2 text-stone-700">関東軍は、国際連盟の警告を無視し、中国の拠点である<b>錦州</b>を爆撃。軍の独走を止められなかった第二次若槻内閣が総辞職し、政党内閣の終焉を決定づける（後の犬養内閣が最後の政党内閣）。</p>
+                    </div>
+                    <div class="mb-8 relative">
+                        <div class="absolute w-6 h-6 bg-amber-700 rounded-full -left-11 mt-1 border-4 border-white"></div>
+                        <h3 class="text-xl font-semibold">1932年3月：満州国 建国</h3>
+                        <p class="mt-2 text-stone-700">関東軍の主導により、清朝最後の皇帝であった<b>溥儀（ふぎ）</b>を執政（後に皇帝）とする<b>日本の傀儡（かいらい）国家</b>である「満州国」が建国された。建国理念は「<b>王道楽土</b>」「<b>五族協和</b>」とされたが、実態は日本の支配下に置かれた。</p>
+                    </div>
+                    <div class="relative">
+                        <div class="absolute w-6 h-6 bg-amber-700 rounded-full -left-11 mt-1 border-4 border-white"></div>
+                        <h3 class="text-xl font-semibold">1933年：熱河作戦の実行と満州国領土の確定</h3>
+                        <p class="mt-2 text-stone-700">満州国領土とされた<b>熱河省</b>（現在の内モンゴル自治区の一部）をめぐる中国軍との戦闘（<b>熱河作戦</b>）を経て、満州国の領土を確定。同年、日本は国際連盟を脱退する。</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 4. 結果と影響ページ -->
+            <div id="page-consequences" class="page-content hidden bg-white p-6 md:p-8 rounded-lg shadow-lg">
+                <h2 class="text-2xl font-bold mb-6 text-amber-700">結果と影響：日本の国際的孤立と国内政治の転換</h2>
+                <p class="text-base md:text-lg mb-8 leading-relaxed">
+                    満州国の建国は、国際社会から厳しい非難を浴び、日本は集団安全保障体制から離脱する道を選びました。この事件は国際政治だけでなく、日本の国内政治体制を根本から変質させることになりました。
+                </p>
+                <div class="bg-stone-50 p-6 rounded-lg">
+                    <h3 class="text-xl font-semibold mb-4 text-center">国際社会の対応と日本の孤立</h3>
+                    <div class="flex flex-col items-center">
+                        
+                        <div class="p-4 bg-white rounded-lg shadow w-full max-w-md text-center">
+                            <h4 class="font-bold">中国、国際連盟に提訴</h4>
+                            <p class="text-sm">国際連盟規約第11条に基づき、日本の侵略行為として提訴。</p>
+                        </div>
+                        
+                        <div class="text-2xl font-bold text-stone-400 my-3">↓</div>
+                        
+                        <div class="p-4 bg-white rounded-lg shadow w-full max-w-md text-center">
+                            <h4 class="font-bold">リットン調査団の派遣</h4>
+                            <p class="text-sm">国際連盟が英人<b>リットン</b>を団長とする調査団を派遣。現地調査を実施。</p>
+                        </div>
+                        
+                        <div class="text-2xl font-bold text-stone-400 my-3">↓</div>
+                        
+                        <div id="lytton-trigger" class="p-6 bg-blue-100 border-2 border-blue-400 rounded-lg shadow-lg w-full max-w-md text-center cursor-pointer hover:bg-blue-200 transition">
+                            <h4 class="font-bold text-xl text-blue-800">1932年10月：リットン調査団報告書 提出</h4>
+                            <p class="text-sm mt-2 text-blue-700">(クリックして報告書の内容詳細を表示)</p>
+                        </div>
+                        
+                        <div class="text-2xl font-bold text-stone-400 my-3">↓</div>
+
+                        <div class="p-6 bg-red-100 border-2 border-red-400 rounded-lg shadow-lg w-full max-w-md text-center">
+                            <h4 class="font-bold text-xl text-red-800">1933年3月：日本、国際連盟脱退</h4>
+                            <p class="mt-2 text-red-700">国際連盟総会で報告書が採択されたことに不服とし、<b>松岡洋右</b>全権団が退場。日本は国際協調（ワシントン体制）から離脱し、国際的孤立の道を歩み始めた。</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mt-8">
+                    <h3 class="text-xl font-semibold mb-4">国内政治への影響：二大政党制の崩壊</h3>
+                    <ul class="list-disc list-inside space-y-2">
+                        <li><strong>1932年5月：五・一五事件</strong><br>
+                            海軍青年将校らが首相官邸を襲撃し、満州国承認に消極的だった<b>犬養毅首相</b>を暗殺。この事件をもって、<b>政党内閣の時代は事実上終焉</b>し、軍人や官僚が中心となる<b>挙国一致内閣</b>の時代に移行した。</li>
+                        <li><strong>19国36年2月：二・二六事件</strong><br>
+                            陸軍皇道派の青年将校らが大臣らを殺害し一時東京を占拠。事件は鎮圧されたものの、軍部の政治的発言力は決定的に強まり、日本は軍部主導の政治体制を固めていく。</li>
+                    </ul>
+                </div>
+
+                <!-- 現代との比較パネル (受験対策強化) -->
+                <div class="mt-10 pt-6 border-t-2 border-amber-300">
+                    <h3 class="text-2xl font-bold mb-4 text-amber-700">現代との比較：満州事変前後と現在の日中関係の論理</h3>
+                    <p class="mb-6 leading-relaxed text-base md:text-lg">
+                        満州事変は、日本が武力による勢力圏拡大を目指した結果、国際社会から孤立した事例です。現代の日中関係は経済的相互依存が中心ですが、安全保障、領土、歴史認識を巡る「論理の衝突」は続いています。
+                    </p>
+
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-sm">
+                        <!-- 比較軸 -->
+                        <div class="hidden md:block bg-stone-200 p-4 font-bold rounded-l-lg">比較軸</div>
+                        <div class="hidden md:block bg-stone-200 p-4 font-bold">満州事変前後（1930年代初頭）の論理</div>
+                        <div class="hidden md:block bg-stone-200 p-4 font-bold rounded-r-lg">現代（2020年代）の論理</div>
+
+                        <!-- 1. 争点の性質 -->
+                        <div class="bg-white p-4 font-semibold border-b md:border-none rounded-t-lg md:rounded-none">争点の性質</div>
+                        <div class="bg-stone-50 p-4 border-b md:border-none">軍事力・領土による権益の絶対確保。軍部の独断的行動が起点。</div>
+                        <div class="bg-stone-50 p-4 border-b md:border-none rounded-b-lg md:rounded-none">海洋における影響力（シーレーン）、経済的優位性、地域安全保障秩序。</div>
+
+                        <!-- 2. 日本の論理 -->
+                        <div class="bg-white p-4 font-semibold border-b md:border-none rounded-t-lg md:rounded-none">日本の論理</div>
+                        <div class="bg-stone-50 p-4 border-b md:border-none">「満蒙は生命線」という<b>地政学的・経済的な生存権</b>の主張（内向きブロック化）。</div>
+                        <div class="bg-stone-50 p-4 border-b md:border-none rounded-b-lg md:rounded-none">「<b>法の支配</b>」と<b>自由で開かれたインド太平洋（FOIP）</b>に基づく国際的な枠組みの維持。</div>
+
+                        <!-- 3. 中国の論理 -->
+                        <div class="bg-white p-4 font-semibold border-b md:border-none rounded-t-lg md:rounded-none">中国の論理</div>
+                        <div class="bg-stone-50 p-4 border-b md:border-none">「<b>革命外交</b>」による国権回復と不平等条約の打破（ナショナリズムの爆発）。</div>
+                        <div class="bg-stone-50 p-4 border-b md:border-none rounded-b-lg md:rounded-none">「<b>核心的利益</b>」としての領土・主権の絶対維持、大国としての<b>海洋進出</b>、歴史認識を外交カードとする。</div>
+                        
+                        <!-- 4. 国際的対応 -->
+                        <div class="bg-white p-4 font-semibold rounded-t-lg md:rounded-none">国際的対応</div>
+                        <div class="bg-stone-50 p-4">国際連盟の<b>集団安全保障</b>が機能不全に陥り、日本が脱退して孤立。</div>
+                        <div class="bg-stone-50 p-4 rounded-b-lg md:rounded-none">経済制裁や<b>デカップリング（切り離し）</b>の議論、多国間安全保障協力（日米同盟など）による<b>勢力均衡</b>。</div>
+                    </div>
+
+                    <p class="mt-6 text-base text-stone-700 bg-amber-50 p-4 rounded-lg border-l-4 border-amber-600">
+                        <b>受験・考察のポイント:</b> 満州事変当時と現代の最大の違いは、<b>関係性の基盤</b>です。当時は軍事衝突が唯一の解決策とされたのに対し、現代は巨大な貿易・投資関係が存在するため、直接的な全面衝突は双方にとって極めて大きな経済リスク（相互確証破壊）を伴います。しかし、安全保障上の緊張は高まっており、国際法や多国間外交による<b>危機管理</b>の重要性が増しています。
+                    </p>
+                </div>
+                <!-- 現代との比較パネル (受験対策強化: 終了) -->
+
+            </div>
+
+        </main>
+    </div>
+
+    <!-- リットン報告書 詳細モーダル -->
+    <div id="lytton-modal" class="hidden fixed inset-0 bg-black bg-opacity-50 z-50 flex justify-center items-center p-4">
+        <div class="bg-white rounded-lg shadow-xl max-w-2xl w-full p-6 md:p-8 relative">
+            <button id="close-modal" class="absolute top-4 right-4 text-3xl font-bold text-stone-400 hover:text-stone-700">&times;</button>
+            <h3 class="text-2xl font-bold text-blue-800 mb-6">リットン調査団報告書（1932年10月）の要点</h3>
+            <div class="space-y-4 text-lg">
+                <div class="flex items-start">
+                    <span class="text-red-500 font-bold text-2xl mr-3">✖</span>
+                    <div>
+                        <h4 class="font-semibold">満州国を認めない</h4>
+                        <p class="text-sm text-stone-600">満州国は日本の傀儡国家であり、住民の自発的な独立とは認められない。</p>
+                    </div>
+                </div>
+                <div class="flex items-start">
+                    <span class="text-red-500 font-bold text-2xl mr-3">✖</span>
+                    <div>
+                        <h4 class="font-semibold">日本の軍事行動を自衛とは認めない</h4>
+                        <p class="text-sm text-stone-600">柳条湖事件以降の日本の軍事行動は、自衛権の行使とは言えない。</p>
+                    </div>
+                </div>
+                <div class="flex items-start">
+                    <span class="text-green-600 font-bold text-2xl mr-3">✔</span>
+                    <div>
+                        <h4 class="font-semibold">日本の満州における権益は認める</h4>
+                        <p class="text-sm text-stone-600">日露戦争以来の日本の満州における鉄道などの権益は、歴史的に見て正当なものである。</p>
+                    </div>
+                </div>
+                <div class="flex items-start">
+                    <span class="text-blue-600 font-bold text-2xl mr-3">➜</span>
+                    <div>
+                        <h4 class="font-semibold">【結論】</h4>
+                        <p class="text-sm text-stone-600">満州を中国の主権下におきつつ、日本の権益も保障する<b>国際管理</b>下に置くことを勧告。<b>（連盟側が満州国撤廃の代案として提示）</b></p>
+                    </div>
+                </div>
+            </div>
+            <p class="mt-6 text-sm text-stone-500">日本政府はこの勧告を不服とし、国際連盟総会での採択後、国際連盟脱退へと進みました。</p>
+        </div>
+    </div>
+
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            let chartCreated = false;
+
+            const mainNavButtons = document.querySelectorAll('.nav-button');
+            const pages = document.querySelectorAll('.page-content');
+            
+            const subNavButtons = document.querySelectorAll('.sub-nav-button');
+            const subPages = document.querySelectorAll('.sub-page-content');
+
+            const lyttonTrigger = document.getElementById('lytton-trigger');
+            const modal = document.getElementById('lytton-modal');
+            const closeModal = document.getElementById('close-modal');
+
+            function showPage(targetId) {
+                pages.forEach(page => {
+                    page.classList.add('hidden');
+                });
+                mainNavButtons.forEach(btn => {
+                    btn.classList.remove('active');
+                });
+
+                const targetPage = document.getElementById(targetId);
+                const targetButton = document.querySelector(`.nav-button[data-target="${targetId}"]`);
+                
+                if (targetPage) targetPage.classList.remove('hidden');
+                if (targetButton) targetButton.classList.add('active');
+
+                if (targetId === 'page-background' && !chartCreated) {
+                    createSilkChart();
+                    chartCreated = true;
+                }
+            }
+            
+            function showSubPage(targetId) {
+                subPages.forEach(page => {
+                    page.classList.add('hidden');
+                });
+                subNavButtons.forEach(btn => {
+                    btn.classList.remove('active');
+                });
+
+                const targetPage = document.getElementById(targetId);
+                const targetButton = document.querySelector(`.sub-nav-button[data-target="${targetId}"]`);
+                
+                if (targetPage) targetPage.classList.remove('hidden');
+                if (targetButton) targetButton.classList.add('active');
+            }
+
+            mainNavButtons.forEach(button => {
+                button.addEventListener('click', () => {
+                    showPage(button.dataset.target);
+                });
+            });
+
+            subNavButtons.forEach(button => {
+                button.addEventListener('click', () => {
+                    showSubPage(button.dataset.target);
+                });
+            });
+
+            lyttonTrigger.addEventListener('click', () => {
+                modal.classList.remove('hidden');
+            });
+            
+            closeModal.addEventListener('click', () => {
+                modal.classList.add('hidden');
+            });
+            
+            modal.addEventListener('click', (e) => {
+                if (e.target === modal) {
+                    modal.classList.add('hidden');
+                }
+            });
+
+            function createSilkChart() {
+                const ctx = document.getElementById('silkChart').getContext('2d');
+                const silkChart = new Chart(ctx, {
+                    type: 'line',
+                    data: {
+                        labels: ['1928年', '1929年', '1930年', '1931年', '1932年'],
+                        datasets: [{
+                            label: '生糸価格指数 (1928年=100)',
+                            data: [100, 95, 55, 40, 35],
+                            borderColor: '#b45309', // amber-700
+                            backgroundColor: 'rgba(180, 83, 9, 0.1)',
+                            borderWidth: 3,
+                            tension: 0.1,
+                            fill: true
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            title: {
+                                display: true,
+                                text: '世界恐慌による生糸価格の暴落',
+                                font: {
+                                    size: 16,
+                                    family: 'Noto Sans JP'
+                                }
+                            },
+                            tooltip: {
+                                mode: 'index',
+                                intersect: false
+                            }
+                        },
+                        scales: {
+                            y: {
+                                beginAtZero: true,
+                                title: {
+                                    display: true,
+                                    text: '価格指数'
+                                }
+                            }
+                        }
+                    }
+                });
+            }
+            
+            showPage('page-overview');
+            showSubPage('sub-page-economy');
+        });
+    </script>
+</body>
+</html>
